@@ -1,0 +1,197 @@
+use chumsky::error::Rich;
+
+use crate::backend::{
+    Diag,
+    lir::{self, Expr, opt},
+    mir::{self, Operand, TempId},
+};
+
+pub fn lower_program(p: &mir::Program<'_>) -> Result<lir::Program, Diag> {
+    let mut funcs = Vec::new();
+    for func in &p.funcs {
+        let func = lower_func(func)?;
+        funcs.push(func);
+    }
+
+    let init = lower_func(&p.init)?;
+    let externs = p.externs.iter().map(|ext| ext.label.to_string()).collect();
+    let n_globals = p.n_globals;
+
+    Ok(lir::Program {
+        funcs,
+        init,
+        externs,
+        n_globals,
+    })
+}
+
+fn too_many_slots(f: &mir::Func, n: u32) -> Diag {
+    Rich::custom(
+        f.span,
+        format!(
+            "function `{}` needs {n} local slots, but at most 255 fit",
+            f.name
+        ),
+    )
+}
+
+struct Lower<'m> {
+    f: &'m mir::Func,
+}
+
+fn lower_func(f: &mir::Func) -> Result<lir::Func, Diag> {
+    let n_slots = f.n_lets + f.n_temps;
+    let Ok(n_slots) = u16::try_from(n_slots) else {
+        return Err(too_many_slots(f, n_slots));
+    };
+
+    let lw = Lower { f };
+    let entry = f.entry.idx();
+    let order = std::iter::once(entry).chain((0..f.blocks.len()).filter(|&i| i != entry));
+    let mut func = lir::Func {
+        name: f.name.to_owned(),
+        n_args: f.n_args,
+        n_slots,
+        blocks: order.map(|bi| (bi, lw.block(&f.blocks[bi]))).collect(),
+    };
+    opt::optimize(&mut func, f.n_lets as u16);
+
+    if func.n_slots > 255 {
+        return Err(too_many_slots(f, func.n_slots as u32));
+    }
+
+    Ok(func)
+}
+
+impl Lower<'_> {
+    fn block(&self, b: &mir::Block) -> lir::Block {
+        let stmts = b.insts.iter().map(|inst| self.stmt(inst)).collect();
+        let term = self.term(&b.term);
+        lir::Block { stmts, term }
+    }
+
+    /// 這條 inst 的結果要放到哪裡
+    fn stmt(&self, inst: &mir::Inst) -> lir::Stmt {
+        match inst {
+            mir::Inst::ReadVar { dst, .. }
+            | mir::Inst::Prim { dst, .. }
+            | mir::Inst::Call { dst, .. }
+            | mir::Inst::MakeClosure { dst, .. } => {
+                lir::Stmt::Set(lir::Place::Slot(self.temp_slot(*dst)), self.value(inst))
+            }
+            mir::Inst::WriteVar { var, val } => {
+                let arg = match var {
+                    mir::Var::Arg(i) => lir::Place::Arg(*i),
+                    mir::Var::Let(let_var_id) => lir::Place::Slot(let_var_id.idx() as u16),
+                    mir::Var::Cap(_) => unreachable!(),
+                };
+                lir::Stmt::Set(arg, self.operand(*val))
+            }
+            mir::Inst::WriteGlobal { g, val } => {
+                lir::Stmt::Set(lir::Place::Global(g.idx() as u16), self.operand(*val))
+            }
+            mir::Inst::ReadGlobal { dst, .. } => {
+                lir::Stmt::Set(lir::Place::Slot(self.temp_slot(*dst)), self.value(inst))
+            }
+            mir::Inst::LetWord { hi, lo, addr } => {
+                let addr = self.operand(*addr);
+                lir::Stmt::LetWord {
+                    hi: hi.idx() as u16,
+                    lo: lo.idx() as u16,
+                    addr,
+                }
+            }
+        }
+    }
+
+    /// 這條 inst 算出什麼值
+    fn value(&self, inst: &mir::Inst) -> lir::Expr {
+        match inst {
+            mir::Inst::Prim { op, args, .. } => {
+                lir::Expr::Prim(*op, args.iter().map(|a| self.operand(*a)).collect())
+            }
+            mir::Inst::ReadVar { var, .. } => match var {
+                mir::Var::Arg(i) => lir::Expr::Arg(*i),
+                mir::Var::Let(l) => lir::Expr::Slot(l.idx() as u16),
+                mir::Var::Cap(i) => lir::Expr::Cap(*i as u8),
+            },
+
+            mir::Inst::Call { callee, args, .. } => lir::Expr::Call(
+                self.callee(callee),
+                args.iter().map(|a| self.operand(*a)).collect(),
+            ),
+
+            mir::Inst::ReadGlobal { g, .. } => lir::Expr::Global(g.idx() as u16),
+            mir::Inst::MakeClosure { func, caps, .. } => {
+                lir::Expr::MakeClosure(func.idx(), caps.iter().map(|c| self.operand(*c)).collect())
+            }
+            mir::Inst::WriteVar { .. }
+            | mir::Inst::WriteGlobal { .. }
+            | mir::Inst::LetWord { .. } => {
+                unreachable!("this instruction does not define a temp, `stmt` handles it")
+            }
+        }
+    }
+
+    fn term(&self, t: &mir::Term) -> lir::Term {
+        match t {
+            mir::Term::Return(op) => lir::Term::Return(self.operand(*op)),
+            mir::Term::Jump(b_id, b_args) => lir::Term::Jump {
+                target: b_id.idx(),
+                moves: self.f.blocks[b_id.idx()]
+                    .params
+                    .iter()
+                    .zip(b_args)
+                    // 由右到左算的，倒過來 push 才能把算式直接留在 stack 上
+                    .rev()
+                    .map(|(t_id, op)| {
+                        let op = self.operand(*op);
+                        let slot = self.temp_slot(*t_id);
+                        (slot, op)
+                    })
+                    .collect(),
+            },
+            mir::Term::Branch(cond, then, else_) => {
+                lir::Term::Branch(self.operand(*cond), then.idx(), else_.idx())
+            }
+            mir::Term::TailCall(callee, args) => {
+                if matches!(callee, mir::Callee::SelfFn) {
+                    assert_eq!(
+                        args.len(),
+                        self.f.n_args as usize,
+                        "function `{}`have different arity with n_args when tailcalling itself ",
+                        self.f.name,
+                    );
+                }
+                lir::Term::TailCall(
+                    self.callee(callee),
+                    args.iter().map(|a| self.operand(*a)).collect(),
+                )
+            }
+        }
+    }
+}
+impl Lower<'_> {
+    fn callee(&self, c: &mir::Callee) -> lir::Callee {
+        match c {
+            mir::Callee::Func(f) => lir::Callee::Func(f.idx()),
+            mir::Callee::SelfFn => lir::Callee::SelfFn,
+            mir::Callee::Extern(e) => lir::Callee::Extern(e.idx()),
+            mir::Callee::Closure(op) => lir::Callee::Closure(Box::new(self.operand(*op))),
+        }
+    }
+    fn operand(&self, op: Operand) -> Expr {
+        match op {
+            Operand::Temp(t) => Expr::Slot(self.temp_slot(t)),
+            Operand::Int(v) => Expr::Int(v.get()),
+            Operand::Nil => Expr::Nil,
+            Operand::True => Expr::True,
+            Operand::Char(c) => Expr::Char(c),
+        }
+    }
+
+    /// let 在前，temp 接在後面；之後 `opt` 會重新分配
+    fn temp_slot(&self, t: TempId) -> u16 {
+        (self.f.n_lets + t.idx() as u32) as u16
+    }
+}
