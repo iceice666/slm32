@@ -12,11 +12,12 @@
 
 ```bash
 just os-multitask --demo nyan      # 沒有 OS，reset 後直接跑（spec 的 N4）
-just os-multitask --demo main      # OS：task 0 彩虹貓、1 Bad Apple、2 TinyLM，用 SW1、SW0 切換
+just os-multitask --demo main      # OS：task 0 彩虹貓、1 Bad Apple、2 TinyLM、3 Padoru，用 SW1、SW0 切換
 cp build/hex/tests/os_multitask/main.hex build/hex/main.hex   # 會蓋掉原本的 main.hex
 just build && just program
 just load-sdram build/sdram/badapple.bin                      # Bad Apple 的影片，見 ../badapple/
 just tinylm-data                                              # TinyLM 的權重，見 ../tinylm/
+just padoru-data <影片檔>                                     # Padoru 的影片，見 ../padoru/
 ```
 
 ## 做法

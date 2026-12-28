@@ -1,6 +1,6 @@
 # SLM32
 
-在 Terasic DE10-Lite（MAX 10 10M50）上用 Verilog 實作的 32 位元堆疊機 CPU，指令集是自己設計的 SLM32。CPU 上跑一個小 OS，用 vblank 中斷輪流執行最多 4 個程式：彩虹貓、Bad Apple、TinyLM。每個程式有自己的畫面，經 VGA 輸出，用開關切換要看哪一個。
+在 Terasic DE10-Lite（MAX 10 10M50）上用 Verilog 實作的 32 位元堆疊機 CPU，指令集是自己設計的 SLM32。CPU 上跑一個小 OS，用 vblank 中斷輪流執行最多 4 個程式：彩虹貓、Bad Apple、TinyLM、Padoru。每個程式有自己的畫面，經 VGA 輸出，用開關切換要看哪一個。
 
 軟體工具也在這個 repo 裡：assembler、模擬器、Lisp compiler，和網頁上的 IDE。
 
@@ -13,10 +13,10 @@
 - **SDRAM**：自己寫的控制器，資料從電腦經過 USB-Blaster 放進去。
 - **乘加單元**：自己從 SDRAM 讀權重做矩陣乘法，給 TinyLM 用。
 - **OS**：搶占式多工，最多 4 個 task；一個 task 出錯只結束它自己。
-- **程式**：[彩虹貓](sw/nyan/README.md)、[Bad Apple](sw/badapple/README.md)（160×120、30 fps）、[TinyLM](sw/tinylm/README.md)（26 萬個參數的語言模型）。
+- **程式**：[彩虹貓](sw/nyan/README.md)、[Bad Apple](sw/badapple/README.md)（160×120、30 fps）、[TinyLM](sw/tinylm/README.md)（26 萬個參數的語言模型）、[Padoru](sw/padoru/README.md)（160×120、15 fps、16 色）。
 - **工具**：Rust 寫的 assembler、模擬器、Lisp compiler 和 [IDE](tools/ide/README.md)。
 
-三支程式一起在板子上跑過。還沒做的是 GC、stack 的哨兵、模擬硬體沒做的指令，以及中斷裡的按鈕和七段，進度見 [docs/os.md](docs/os.md)。
+前三支程式一起在板子上跑過，Padoru 只在模擬裡跑過。還沒做的是 GC、stack 的哨兵、模擬硬體沒做的指令，以及中斷裡的按鈕和七段，進度見 [docs/os.md](docs/os.md)。
 
 ## 開發環境
 
@@ -34,13 +34,13 @@ Intel Mac 不在 flake 支援範圍內，請用 Homebrew 裝 Icarus Verilog。
 ## 在板子上跑
 
 ```bash
-just os-multitask --demo main      # 編譯 OS 和三支程式
+just os-multitask --demo main      # 編譯 OS 和四支程式
 mkdir -p build/hex
 cp build/hex/tests/os_multitask/main.hex build/hex/main.hex
 just build && just program         # 需要 Quartus
 ```
 
-Bad Apple 和 TinyLM 的資料要另外放進 SDRAM，做法見它們的 README。
+Bad Apple、TinyLM 和 Padoru 的資料要另外放進 SDRAM，做法見它們的 README。
 
 `SW1`、`SW0` 選要看哪個程式的畫面，`KEY0` 是 reset。
 
@@ -69,7 +69,7 @@ rtl/            Verilog：cpu、display、sdram、mac、io、top
 ip/             Quartus 產生的 IP
 sim/            testbench、共用工具、模擬替身、標準答案
 tools/          assembler、模擬器、Lisp compiler、IDE（Rust workspace）
-sw/             在 SLM32 上跑的程式：OS、彩虹貓、Bad Apple、TinyLM、測試
+sw/             在 SLM32 上跑的程式：OS、彩虹貓、Bad Apple、TinyLM、Padoru、測試
 scripts/        轉檔工具
 quartus/        Quartus 專案檔、腳位、時序約束
 playground/     Spade 草稿區

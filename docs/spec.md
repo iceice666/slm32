@@ -15,7 +15,7 @@
 
 ## 目標
 
-在 DE10-Lite 上用自己寫的 Verilog 實作一顆 32 位元的堆疊機（stack machine），指令集以 SLM32 為基礎。CPU 上跑一個小 OS，用 vblank 中斷輪流執行最多 4 個程式：彩虹貓、Bad Apple、TinyLM。每個程式有自己的畫面，用開關切換要看哪一個。
+在 DE10-Lite 上用自己寫的 Verilog 實作一顆 32 位元的堆疊機（stack machine），指令集以 SLM32 為基礎。CPU 上跑一個小 OS，用 vblank 中斷輪流執行最多 4 個程式：彩虹貓、Bad Apple、TinyLM、Padoru。每個程式有自己的畫面，用開關切換要看哪一個。
 
 ### 設計原則
 
@@ -218,7 +218,7 @@ OS 分兩步做。這一節只寫 OS 要做到什麼；怎麼做、做到哪裡�
 | 彩虹貓 | N4 | 組合語言 | 畫出會動的彩虹貓。圖塊資料由 GIF 轉組合語言工具產生 |
 | OS 核心 | X1 | 組合語言、Lisp | 見上一節。先做 OS v1 的開機、trap 和中斷的進出、出錯時顯示 `CAUSE`，再做 UNIMPL 的 handler、排程器、切換 task、GC。在 trap 裡執行：trap 的進出（含換 stack、存下和讀回暫存器）用組合語言，其他（含切換 task）可以用 Lisp，但只能用「程式用什麼語言寫」列的那部分寫法 |
 | OS 的 I/O 程式 | X1 | 組合語言 | 讀按鈕、七段的二進位轉十進位、切換顯示的 task。在 vblank 中斷裡執行。核心的 N3 只要程式能直接讀寫 I/O 暫存器 |
-| Bad Apple 播放程式 | X2 | Lisp | 從 SDRAM 讀影格畫到 frame buffer，160×120、30 fps。解碼的內圈是組合語言（`sw/badapple/`） |
+| Bad Apple 播放程式 | X2 | Lisp | 從 SDRAM 讀影格畫到 frame buffer，160×120、30 fps。解碼的內圈是組合語言（`sw/badapple/`）。Padoru 用同一支，15 fps、16 色（`sw/padoru/`） |
 | TinyLM | X3 | Lisp | 很小的語言模型，權重放 SDRAM，把產生的文字畫到畫面上。26 萬個參數（`stories260K`） |
 
 ### 工具

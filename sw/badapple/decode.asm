@@ -119,11 +119,10 @@ badapple.decode.bad:
         pushi 0
         ret
 
-; (movie-frames)：SDRAM 裡有影片（開頭是 "!BAD"）就回傳幾張，沒有就是 0
+; (movie-frames movie)：SDRAM 的 movie 這個位址有影片（開頭是 "!BAD"）就回傳幾張，沒有就是 0
 badapple.frames:
-        pushraw 0x0400
-        pushraw 16
-        rshl
+        ldarg 0
+        fixraw
         load_32
         pushraw 0x4441
         pushraw 16
@@ -132,11 +131,10 @@ badapple.frames:
         ror
         req
         brnil badapple.frames.none
-        pushraw 0x0400
-        pushraw 16
-        rshl
+        ldarg 0
+        fixraw
         pushraw 4
-        ror
+        radd
         load_32
         rawfix
         ret

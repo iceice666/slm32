@@ -15,7 +15,7 @@
 ## 怎麼跑
 
 ```bash
-just os-multitask --demo main      # OS：彩虹貓、Bad Apple、TinyLM；`--demo tinylm` 只有 TinyLM
+just os-multitask --demo main      # OS：彩虹貓、Bad Apple、TinyLM、Padoru；`--demo tinylm` 只有 TinyLM
 cp build/hex/tests/os_multitask/main.hex build/hex/main.hex   # 會蓋掉原本的 main.hex
 just build && just program
 just tinylm-data                   # 轉檔並放進 SDRAM 的 32 MB 處，Bad Apple 在它前面

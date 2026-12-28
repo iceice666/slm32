@@ -57,6 +57,12 @@ tinylm-data:
     python3 scripts/make_tinylm.py sw/tinylm/stories260K.bin sw/tinylm/tok512.bin build/sdram/tinylm.bin
     just load-sdram build/sdram/tinylm.bin 0x2000000
 
+# Convert the Padoru video (needs ffmpeg) and write it into the SDRAM, behind TinyLM.
+padoru-data video:
+    mkdir -p build/sdram
+    python3 scripts/make_padoru.py "{{video}}" build/sdram/padoru.bin
+    just load-sdram build/sdram/padoru.bin 0x3000000
+
 # Write a file into the SDRAM of the board over USB-Blaster and read it back:
 # `just load-sdram build/sdram/torus.bin [byte offset]`. The board must run a design with sdram_loader.
 load-sdram file offset="0":

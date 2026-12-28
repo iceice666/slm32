@@ -34,12 +34,13 @@ slm32/
 │   ├── nyan/            彩虹貓，組合語言
 │   ├── tinylm/          TinyLM，Lisp；最內層的迴圈是組合語言
 │   ├── badapple/        Bad Apple 播放程式，Lisp
+│   ├── padoru/          Padoru 的說明；播放程式用 badapple/ 的
 │   └── tests/           測試用的程式
 │       ├── cpu/         CPU 指令測試程式：每條指令、每種 trap 各一支，各自組譯成一份 .hex
 │       ├── os/          OS 的測試：假的彩虹貓加上真的 OS，在模擬器上跑
 │       ├── os_multitask/ 多工的測試，在模擬器和 RTL 上都跑
 │       └── bench/       量硬體乘法的程式：矩陣乘法，軟體乘法和 `fxmul` 各一版
-├── scripts/             轉檔工具：GIF 轉組合語言（`make_nyan.py`）、Bad Apple 壓縮（`make_badapple.py`）、語言模型轉檔（`make_tinylm.py`）；`load_sdram.tcl` 把檔案寫進板子的 SDRAM
+├── scripts/             轉檔工具：GIF 轉組合語言（`make_nyan.py`）、Bad Apple 壓縮（`make_badapple.py`）、語言模型轉檔（`make_tinylm.py`）、Padoru 轉檔（`make_padoru.py`）；`load_sdram.tcl` 把檔案寫進板子的 SDRAM
 ├── build/               assembler、compiler、轉檔工具產生的檔案，不進版控
 │   ├── asm/             中間產物：GIF 工具和 Lisp compiler 輸出的組合語言
 │   └── hex/             main.hex（OS 加所有程式）；tests/cpu/<名稱>.hex（每支指令測試程式一份）

@@ -19,6 +19,7 @@ TINYLM = ROOT / "sw/tinylm"
 sys.path.insert(0, str(ROOT / "scripts"))
 sys.dont_write_bytecode = True  # 不要在 scripts/ 留下 __pycache__
 import make_badapple  # noqa: E402
+import make_padoru  # noqa: E402
 import make_tinylm  # noqa: E402
 
 ASM_OUT = ROOT / "build/asm/tests/os_multitask"
@@ -52,9 +53,12 @@ DEMOS = {
     "badapple": ["badapple"],
     "nyan": ["nyan"],               # 沒有 OS，reset 後直接跑
     "tinylm": ["idle", None, "tinylm"],
-    "main": ["nyan", "badapple", "tinylm"],     # 三支一起跑，就是 docs/os.md 3e 的分法
+    "padoru": ["idle", None, None, "padoru"],
+    "main": ["nyan", "badapple", "tinylm", "padoru"],     # 四支一起跑，就是 docs/os.md 3e 的分法
 }
 assert not set(TESTS) & set(DEMOS)  # build() 用名稱分是測試還是 demo
+# 用 badapple.lisp 播的影片，和它在 SDRAM 的位址
+MOVIES = {"badapple": 0x04000000, "padoru": 0x04000000 + make_padoru.SDRAM_AT}
 SDRAM_TESTS = ("sdram", "delta", "lm_steps", "lm_pieces")  # 要給 SDRAM 資料檔的
 EMU_ONLY = ("lm_steps",)  # 一億多個時脈，RTL 跑不完
 TINYLM_AT = make_tinylm.BASE - 0x04000000  # 檔案在 SDRAM 的第幾個 byte；前面是 Bad Apple
@@ -95,7 +99,7 @@ def build(name, os_dir):
     folder.mkdir(parents=True, exist_ok=True)
 
     apps = [BADAPPLE / "decode.asm"]
-    if set(sources) - {"nyan", "badapple", "tinylm"}:
+    if set(sources) - {"nyan", "tinylm", *MOVIES}:
         apps.append(HERE / "lib.asm")
     if "nyan" in sources:
         data = folder / "nyan_data.asm"
@@ -124,8 +128,8 @@ def build(name, os_dir):
         if source in ("idle", None):
             entries.append("test.idle" if source else "0")
             continue
-        if name in DEMOS and source == "badapple":      # 真的程式，不用測試的函式庫
-            text = (BADAPPLE / "badapple.lisp").read_text()
+        if name in DEMOS and source in MOVIES:      # 真的程式，不用測試的函式庫
+            text = f"(define MOVIE {MOVIES[source]})\n" + (BADAPPLE / "badapple.lisp").read_text()
         elif name in DEMOS and source == "tinylm":
             text = (TINYLM / "model.lisp").read_text() + (TINYLM / "tinylm.lisp").read_text()
         else:

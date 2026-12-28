@@ -31,7 +31,7 @@ OS v1 是功能清單 X1 的第一步，只有一個 task，就是彩虹貓：
 | X1：task 表、切換（9f） | `sw/os/core/task.lisp` | 做好：vblank 和 `yield` 都會切換到下一個可以跑的 task |
 | X1：出錯只結束那個 task（4d） | `sw/os/core/os.lisp`、`task.lisp` | 做好；被結束的 task 的錯誤還不會顯示在七段 |
 | X1：GC、stack 的哨兵、模擬 UNIMPL 指令 | | 還沒 |
-| 上板 | `sw/tests/os_multitask/` | 2026-12-27 頂層的 `vblank` 接上了，多工和 vblank 中斷的 10 支測試在 DE10-Lite 上全部通過。彩虹貓、Bad Apple、TinyLM 三支一起（`just os-multitask --demo main`）也在板子上跑過，三個畫面都正常 |
+| 上板 | `sw/tests/os_multitask/` | 2026-12-27 頂層的 `vblank` 接上了，多工和 vblank 中斷的 10 支測試在 DE10-Lite 上全部通過。彩虹貓、Bad Apple、TinyLM 三支一起（`just os-multitask --demo main`）也在板子上跑過，三個畫面都正常。2026-12-28 `main` 加上 task 3 Padoru，只在模擬裡跑過，還沒上板 |
 
 ## 決定
 
@@ -280,7 +280,7 @@ OS 的 stack 不緊貼 `0xFF00`，它的頂端和 `0xFF00` 之間留一段空隙
 | 0 | 彩虹貓 | `0x10000`–`0x107FF` | `0x10800`–`0x10FFF` | 2 KB、2 KB |
 | 1 | Bad Apple | `0x11000`–`0x117FF` | `0x11800`–`0x12FFF` | 2 KB、6 KB |
 | 2 | TinyLM | `0x13000`–`0x13FFF` | `0x14000`–`0x16FFF` | 4 KB、12 KB |
-| 3 | 備用 | `0x17000`–`0x177FF` | `0x17800`–`0x17FFF` | 2 KB、2 KB |
+| 3 | Padoru（12/28 前是備用） | `0x17000`–`0x177FF` | `0x17800`–`0x17FFF` | 2 KB、2 KB |
 
 - `HL` 是 heap 的結尾加 1，例如 task 0 是 `0x11000`。
 - 每個 task 的 heap 緊接在自己的 stack 上面（[spec.md](spec.md)「stack 滿了硬體不擋」），stack 太深時先蓋掉自己的 heap。哨兵放在 stack 的最後一個字，例如 task 0 是 `0x107FC`。
