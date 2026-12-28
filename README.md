@@ -93,5 +93,6 @@ docs/           規格與文件
 
 - [f74146149](https://github.com/F74146149)：主記憶體、時脈和 reset（`main_ram`、`clk_gen`、`reset_gen`）。
 - [vcbdj](https://github.com/kevinde4u5wshrs)：匯流排解碼器和 I/O 周邊（`bus_decoder`、`io_periph`）。
+- SoL_Papaver：VGA 時序（`vga_timing`）。
 - Nyan Cat 原作：Chris Torres。
 - TinyLM 的模型和詞表：[karpathy/tinyllamas](https://huggingface.co/karpathy/tinyllamas)（MIT）。
